@@ -1,0 +1,311 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ACCOUNTANT
+  PARENT
+}
+
+enum PlanType {
+  MONTHLY
+  CUSTOM_INSTALLMENTS
+  FULL_PAYMENT
+}
+
+enum InstallmentStatus {
+  PAID
+  PENDING
+  OVERDUE
+}
+
+enum DiscountKind {
+  PERCENTAGE
+  FIXED
+}
+
+enum DiscountCategory {
+  SIBLINGS
+  STAFF
+  EXCELLENCE
+  EARLY_PAYMENT
+  OTHER
+}
+
+enum MessageChannel {
+  WHATSAPP
+  SMS
+}
+
+enum MessageStatus {
+  SENT
+  FAILED
+  READ
+}
+
+enum ImportType {
+  PARENTS
+  INSTALLMENTS
+  PAYMENTS
+}
+
+enum SyncStatus {
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id                  Int       @id @default(autoincrement())
+  username            String    @unique
+  passwordHash        String    @map("password_hash")
+  fullName            String    @map("full_name")
+  phone               String?
+  role                Role      @default(PARENT)
+  isActive            Boolean   @default(true) @map("is_active")
+  mustChangePassword  Boolean   @default(true) @map("must_change_password")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  lastLoginAt         DateTime? @map("last_login_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  parentStudents      ParentStudent[]
+  parentPlans         ParentPlan[]
+  installments        Installment[]
+  payments            Payment[]         @relation("ParentPayments")
+  recordedPayments    Payment[]         @relation("RecordedByPayments")
+  discounts           Discount[]        @relation("ParentDiscounts")
+  addedDiscounts      Discount[]        @relation("AddedByDiscounts")
+  messagesLog         MessageLog[]
+  importLogs          ImportLog[]
+  auditLogs           AuditLog[]
+
+  @@map("users")
+}
+
+model Student {
+  id             Int             @id @default(autoincrement())
+  studentCode    String          @unique @map("student_code")
+  fullName       String          @map("full_name")
+  grade          String
+  section        String
+  baseFee        Decimal         @default(0) @db.Decimal(12, 2) @map("base_fee")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  parentStudents ParentStudent[]
+  installments   Installment[]
+  parentPlans    ParentPlan[]
+  discounts      Discount[]
+
+  @@map("students")
+}
+
+model ParentStudent {
+  id        Int      @id @default(autoincrement())
+  parentId  Int      @map("parent_id")
+  studentId Int      @map("student_id")
+  relation  String   @default("ولي أمر")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  parent    User     @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@map("parents_students")
+}
+
+model FeePlan {
+  id           Int          @id @default(autoincrement())
+  name         String
+  description  String?
+  planType     PlanType     @map("plan_type")
+  monthsCount  Int?         @map("months_count")
+  scheduleJson Json?        @map("schedule_json")
+  isTemplate   Boolean      @default(true) @map("is_template")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  parentPlans  ParentPlan[]
+
+  @@map("fee_plans")
+}
+
+model ParentPlan {
+  id          Int       @id @default(autoincrement())
+  parentId    Int       @map("parent_id")
+  studentId   Int?      @map("student_id")
+  feePlanId   Int?      @map("fee_plan_id")
+  planName    String    @map("plan_name")
+  planType    PlanType  @map("plan_type")
+  totalAmount Decimal   @db.Decimal(12, 2) @map("total_amount")
+  startDate   DateTime  @map("start_date")
+  monthsCount Int?      @map("months_count")
+  isActive    Boolean   @default(true) @map("is_active")
+  changeNote  String?   @map("change_note")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  parent      User      @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student     Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  feePlan     FeePlan?  @relation(fields: [feePlanId], references: [id], onDelete: SetNull)
+
+  @@map("parent_plans")
+}
+
+model Installment {
+  id                Int               @id @default(autoincrement())
+  parentId          Int               @map("parent_id")
+  studentId         Int?              @map("student_id")
+  installmentNumber Int               @map("installment_number")
+  dueDate           DateTime          @map("due_date")
+  originalAmount    Decimal           @db.Decimal(12, 2) @map("original_amount")
+  amount            Decimal           @db.Decimal(12, 2)
+  paidAmount        Decimal           @default(0) @db.Decimal(12, 2) @map("paid_amount")
+  status            InstallmentStatus @default(PENDING)
+  lastReminderDate  DateTime?         @map("last_reminder_date")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  parent            User              @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student           Student?          @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  payments          Payment[]
+  messagesLog       MessageLog[]
+
+  @@index([parentId, status])
+  @@index([dueDate])
+  @@map("installments")
+}
+
+model Payment {
+  id              Int          @id @default(autoincrement())
+  parentId        Int          @map("parent_id")
+  installmentId   Int?         @map("installment_id")
+  amount          Decimal      @db.Decimal(12, 2)
+  paymentDate     DateTime     @default(now()) @map("payment_date")
+  paymentMethod   String       @default("نقدي") @map("payment_method")
+  receiptNumber   String       @unique @map("receipt_number")
+  referenceNumber String?      @unique @map("reference_number")
+  source          String       @default("MANUAL")
+  notes           String?
+  recordedById    Int?         @map("recorded_by_id")
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  parent          User         @relation("ParentPayments", fields: [parentId], references: [id], onDelete: Cascade)
+  installment     Installment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+  recordedBy      User?        @relation("RecordedByPayments", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([parentId])
+  @@map("payments")
+}
+
+model Discount {
+  id            Int              @id @default(autoincrement())
+  parentId      Int              @map("parent_id")
+  studentId     Int?             @map("student_id")
+  kind          DiscountKind
+  category      DiscountCategory @default(OTHER)
+  value         Decimal          @db.Decimal(12, 2)
+  appliedAmount Decimal          @db.Decimal(12, 2) @map("applied_amount")
+  reason        String?
+  addedById     Int?             @map("added_by_id")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  parent        User             @relation("ParentDiscounts", fields: [parentId], references: [id], onDelete: Cascade)
+  student       Student?         @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  addedBy       User?            @relation("AddedByDiscounts", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@map("discounts")
+}
+
+model MessageTemplate {
+  id        Int            @id @default(autoincrement())
+  code      String         @unique
+  name      String
+  channel   MessageChannel @default(WHATSAPP)
+  body      String
+  isActive  Boolean        @default(true) @map("is_active")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@map("message_templates")
+}
+
+model MessageLog {
+  id            Int            @id @default(autoincrement())
+  parentId      Int            @map("parent_id")
+  installmentId Int?           @map("installment_id")
+  phone         String
+  channel       MessageChannel
+  provider      String
+  content       String
+  status        MessageStatus  @default(SENT)
+  providerMsgId String?        @map("provider_msg_id")
+  errorMessage  String?        @map("error_message")
+  sentAt        DateTime       @default(now()) @map("sent_at")
+
+  parent        User           @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  installment   Installment?   @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+
+  @@index([parentId, installmentId, sentAt])
+  @@map("messages_log")
+}
+
+model ImportLog {
+  id           Int        @id @default(autoincrement())
+  userId       Int        @map("user_id")
+  importType   ImportType @map("import_type")
+  fileName     String     @map("file_name")
+  totalRows    Int        @map("total_rows")
+  successCount Int        @map("success_count")
+  failedCount  Int        @map("failed_count")
+  errorsJson   Json?      @map("errors_json")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("import_logs")
+}
+
+model SyncLog {
+  id               Int        @id @default(autoincrement())
+  source           String
+  status           SyncStatus
+  recordsProcessed Int        @default(0) @map("records_processed")
+  recordsCreated   Int        @default(0) @map("records_created")
+  recordsSkipped   Int        @default(0) @map("records_skipped")
+  errorMessage     String?    @map("error_message")
+  payloadJson      Json?      @map("payload_json")
+  createdAt        DateTime   @default(now()) @map("created_at")
+
+  @@map("sync_logs")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?     @map("user_id")
+  action     String
+  entity     String
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  group     String   @default("general")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

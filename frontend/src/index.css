@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+    direction: rtl;
+  }
+
+  .num-en {
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: embed;
+    display: inline-block;
+  }
+}
+
+.floria-card {
+  @apply bg-white dark:bg-slate-800 rounded-[18px] shadow-[0_6px_24px_-6px_rgba(0,150,183,0.12)] border border-cyan-100/70 dark:border-slate-700 transition-all duration-200;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

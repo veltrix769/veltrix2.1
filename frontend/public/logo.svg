@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- Sunflower petals -->
+  <g fill="#FFD60A" stroke="#F5C400" stroke-width="1.5">
+    <ellipse cx="100" cy="24" rx="14" ry="24" />
+    <ellipse cx="100" cy="176" rx="14" ry="24" />
+    <ellipse cx="24" cy="100" rx="24" ry="14" />
+    <ellipse cx="176" cy="100" rx="24" ry="14" />
+    <ellipse cx="46" cy="46" rx="14" ry="24" transform="rotate(-45 46 46)" />
+    <ellipse cx="154" cy="154" rx="14" ry="24" transform="rotate(-45 154 154)" />
+    <ellipse cx="154" cy="46" rx="14" ry="24" transform="rotate(45 154 46)" />
+    <ellipse cx="46" cy="154" rx="14" ry="24" transform="rotate(45 46 154)" />
+  </g>
+  <!-- Cyan center circle -->
+  <circle cx="100" cy="100" r="62" fill="#00B4D8" stroke="#FFFFFF" stroke-width="4" />
+  <!-- Open white book -->
+  <path d="M58 106 Q80 96 100 108 Q120 96 142 106 L142 132 Q120 122 100 134 Q80 122 58 132 Z" fill="#FFFFFF" />
+  <line x1="100" y1="108" x2="100" y2="134" stroke="#007A99" stroke-width="2" />
+  <!-- Black diamond -->
+  <polygon points="100,66 112,80 100,94 88,80" fill="#1B1B1B" />
+  <!-- Yellow star -->
+  <polygon points="100,47 103.5,54 111,55 105.5,60 107,67 100,63.5 93,67 94.5,60 89,55 96.5,54" fill="#FFD60A" />
+  <!-- F.P.S text -->
+  <text x="100" y="150" text-anchor="middle" fill="#FFFFFF" font-family="Cairo, Arial, sans-serif" font-size="12" font-weight="bold">F.P.S</text>
+</svg>
